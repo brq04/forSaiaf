@@ -29,7 +29,7 @@ const dates = [
   ["ديت ناكل مطعم هندي أحححح", ["مطعم هندي", "هندي"]],
   ["ديت طبخ", ["نطبخ", "طبخ"]],
   ["ديت سياكل", ["سياكل", "دراجات"]],
-  ["صين", ["الصين", "الصين"]],
+  ["صين", ["الصين", "صين"]],
   ["ديت نصنع فخّار", ["فخار"]],
   ["بوليفارد وورلد وناكل", ["بوليفارد وورلد", "بوليفارد"]],
   ["الدرعية ديت وغيوم ", ["الدرعية", "درعية"]],
@@ -37,7 +37,7 @@ const dates = [
   ["نحجز شقة وتكون مطله على المالية او فوووق", ["المالية", "شقة", "كافد", "kafd"]]
 ];
 
-const DATE_DEPTH = [2,1,1,1,2,1,1,1,3,2,3,2,2,2,3,2,3,3,2,3,3,3];
+const DATE_DEPTH = [2,1,1,1,2,1,1,1,3,2,1,2,2,2,2,2,3,3,2,3,3,3];
 
 // [إجابات مقبولة (الأولى للتلميح), السطر من النوتس, العمق]
 const likes = [
@@ -168,11 +168,12 @@ const wordle = (() => {
 })();
 
 // ===== احفر أعمق =====
-function createDig(id, { title, nodes, onDone }) {
+function createDig(id, { title, nodes, onDone, autoAt = 0, note = "" }) {
   const root = byId(id);
   root.innerHTML = `
     <p class="kicker en" lang="en">Dig deeper ↓</p>
     <h2>${title}</h2>
+    ${note ? `<p class="hint">${note}</p>` : ""}
     <div class="burrow">
       <div class="track" aria-hidden="true"><span class="bunny">🐇</span></div>
       <div class="shaft"><p class="depth" dir="auto"></p><ol class="finds"></ol></div>
@@ -226,6 +227,7 @@ function createDig(id, { title, nodes, onDone }) {
     open(node, false);
     msg.textContent = node.depth === 3 ? "حفرت أعمق بكثير ♥" : "إيه، جبتها ♥";
     input.value = "";
+    if (autoAt && count >= autoAt) revealRest(`${autoAt} وبس. والباقي من قائمتي ♥`);
   });
 
   q(".hint").addEventListener("click", () => {
@@ -234,13 +236,15 @@ function createDig(id, { title, nodes, onDone }) {
     input.focus();
   });
 
-  q(".all").addEventListener("click", () => {
+  function revealRest(text) {
     list.filter(n => !n.found).forEach(n => open(n, true));
     form.hidden = true;
     actions.hidden = true;
-    msg.textContent = "هذا كان تحت.";
+    msg.textContent = text;
     next.hidden = false;
-  });
+  }
+
+  q(".all").addEventListener("click", () => revealRest("هذا كان تحت."));
 
   next.addEventListener("click", onDone);
   update();
@@ -263,7 +267,7 @@ function createDig(id, { title, nodes, onDone }) {
 
 const digs = [
   createDig("dig1", { title: "وش الأشياء اللي أحبها فيك؟", nodes: likes, onDone: () => go("dig2") }),
-  createDig("dig2", { title: "وش ديت ودي نطلعه سوا؟", nodes: dateNodes, onDone: () => go("end") })
+  createDig("dig2", { title: "وش ديت ودي نطلعه سوا؟", note: "خمّن ٣ بس، والباقي أطلعه لك أنا ♥", nodes: dateNodes, autoAt: 3, onDone: () => go("end") })
 ];
 
 // ===== المراحل =====
@@ -355,7 +359,10 @@ byId("copy").addEventListener("click", async () => {
 });
 
 // ===== القفل + سالفة تويتر =====
-const gateAnswers = [].concat(GATE.answer).filter(Boolean).map(normalize);
+// مقارنة متسامحة: تتجاهل المسافات وعلامات الترقيم (Don’t = Dont)، وتقبل لو كتب معها اسم المغني.
+const compact = text => normalize(text).replace(/\s/g, "");
+const gateAnswers = [].concat(GATE.answer).filter(Boolean).map(compact).filter(Boolean);
+const gateMatches = typed => { const t = compact(typed); return Boolean(t) && gateAnswers.some(a => t === a || t.includes(a)); };
 const gate = byId("gate");
 const intro = byId("intro");
 const lock = on => document.body.classList.toggle("locked", on);
@@ -377,7 +384,7 @@ if (gateAnswers.length && store.get("gate") !== "ok") {
   byId("gate-q").textContent = GATE.question;
   byId("gate-form").addEventListener("submit", event => {
     event.preventDefault();
-    if (gateAnswers.includes(normalize(byId("gate-answer").value))) {
+    if (gateMatches(byId("gate-answer").value)) {
       store.set("gate", "ok");
       if (needsIntro) showIntro(); else { gate.hidden = true; lock(false); }
     } else {
